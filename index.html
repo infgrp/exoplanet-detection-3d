@@ -82,7 +82,7 @@ table.pt td.a { color: var(--a); font-weight: 700; } table.pt td.b { color: var(
 .scale + .sl { display: flex; justify-content: space-between; font-size: 11.5px; color: var(--dim); margin-top: 2px; }
 #sel { font-size: 14px; line-height: 1.65; color: var(--sub); }
 #sel b { color: var(--ink); }
-.sld{display:grid;grid-template-columns:128px 1fr 92px;gap:8px;align-items:center;font-size:13px;color:var(--sub);margin:6px 0}.sld input{width:100%;accent-color:var(--acc)}.sld b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;font-size:13px}.stats small{line-height:1.25}td.ok{color:#66e09a;font-weight:700}td.no{color:#ff8a7a;font-weight:700}#lAim{border-color:var(--acc)}.ovb{position:absolute;bottom:96px;width:min(390px,35%);padding:7px 10px 4px;border-radius:12px;background:rgba(8,16,30,.84);border:1px solid var(--line)}#ovL{left:12px}#ovR{right:12px}.ovb h4{margin:0 0 3px;font-size:13px;color:var(--acc)}.ovb h4 small{color:var(--sub);font-weight:400;margin-left:6px}@media (max-width:860px){.ovb{bottom:78px;width:47%;padding:4px 6px 2px}#ovL{left:4px}#ovR{right:4px}.ovb h4{font-size:11px}}
+.sld{display:grid;grid-template-columns:128px 1fr 92px;gap:8px;align-items:center;font-size:13px;color:var(--sub);margin:6px 0}.sld input{width:100%;accent-color:var(--acc)}.sld b{color:var(--ink);text-align:right;font-variant-numeric:tabular-nums;font-size:13px}.stats small{line-height:1.25}td.ok{color:#66e09a;font-weight:700}td.no{color:#ff8a7a;font-weight:700}#lAim{border-color:var(--acc)}.ovb{position:absolute;bottom:96px;width:min(390px,35%);padding:7px 10px 4px;border-radius:12px;background:rgba(8,16,30,.84);border:1px solid var(--line)}#ovL{left:12px}#ovR{right:12px}.ovb h4{margin:0 0 3px;font-size:13px;color:var(--acc)}.ovb h4 small{color:var(--sub);font-weight:400;margin-left:6px}@media (max-width:860px){.ovb{bottom:78px;width:47%;padding:4px 6px 2px}#ovL{left:4px}#ovR{right:4px}.ovb h4{font-size:11px}}#lookBtn{margin-left:auto;padding:7px 14px;border-radius:999px;border:1px solid var(--acc);background:rgba(127,231,255,.1);font-size:13px;white-space:nowrap}
 @media (max-width: 860px) {
   main { flex-direction: column; } #stage { flex: none; height: 60vh; }
   #panel { width: 100%; flex: 1; border-left: 0; border-top: 1px solid var(--line); }
@@ -424,11 +424,6 @@ function coronaMat() {
   const m = new B.StandardMaterial("corM", scene); m.emissiveTexture = dt; m.opacityTexture = dt; m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); m.disableLighting = true; m.backFaceCulling = false;
   return (texCache.corona = m);
 }
-function makeStar(r, info, file = "2k_sun.jpg") {
-  const s = B.MeshBuilder.CreateSphere("star", { diameter: 2 * r, segments: 48 }, scene); s.material = texMat(file, { emis: 1, limb: 1 }); s.metadata = { info };
-  const c = B.MeshBuilder.CreatePlane("cor", { size: r * 6.4 }, scene); c.material = coronaMat(); c.billboardMode = B.Mesh.BILLBOARDMODE_ALL; c.isPickable = false; c.parent = s;
-  return s;
-}
 function ball(d, mat, info, seg = 24) { const m = B.MeshBuilder.CreateSphere("b", { diameter: d, segments: seg }, scene); m.material = mat; if (info) m.metadata = { info }; else m.isPickable = false; return m; }
 function line(pts, hex, dashed) {
   const l = dashed ? B.MeshBuilder.CreateDashedLines("dl", { points: pts, dashSize: 2, gapSize: 1.4, dashNb: Math.max(20, pts.length) }, scene) : B.MeshBuilder.CreateLines("ln", { points: pts }, scene);
@@ -502,9 +497,9 @@ function tView(v, tw) {
 function buildTransit() {
   setOv("별의 겉보기 밝기 — 두 주기", "식이 일어나는 동안 — 시간 확대");
   persp(); camera.upperRadiusLimit = 8000; camera.maxZ = 60000; camera.minZ = 0.3; camera.wheelDeltaPercentage = 0.02; lights(0.04, 0, 1.6);
-  tCalc();
-  TS.star = makeStar(1, INFO.star);
-  TS.planet = ball(2, texMat("4k_jupiter.jpg"), INFO.planet, 32);
+  tCalc(); sky(0);
+  TS.star = makeStar(1, INFO.star, "t", starTemp(T.Rs));
+  TS.planet = planetBall(2, "4k_jupiter.jpg", INFO.planet, { key: "t" });
   TS.orbit = null; TS.sight = null; T.dirty = true;
   tag("중심별", () => (T.view === "obs" ? null : new V(0, 1.5, 0)), "big");
   tag("행성", () => TS.planet.position.add(new V(0, Math.max(T.d.k * 1.3, camera.mode === B.Camera.ORTHOGRAPHIC_CAMERA ? 0.12 : camera.radius * 0.035), 0)), "hot");
@@ -517,7 +512,8 @@ function updTransit(t) {
     T.dirty = false; if (TS.orbit) TS.orbit.dispose(); if (TS.sight) TS.sight.dispose();
     TS.orbit = line(circlePts(d.aR, 256, (x, y) => new V(y, x * d.ci, -x * d.si)), "#6fb8e8");
     TS.sight = line([V.Zero(), new V(0, 0, -d.aR * 1.6)], "#7fe7ff", true);
-    TS.planet.scaling.setAll(d.k); TS.planet.material = T.Rp < 2 ? texMat("4k_earth_daymap.jpg") : T.Rp < 6.5 ? texMat("2k_neptune.jpg") : texMat("4k_jupiter.jpg");
+    TS.planet.scaling.setAll(d.k); const Ts = starTemp(T.Rs); starTint(TS.star, Ts);
+    setPlanet(TS.planet, T.Rp < 2 ? "4k_earth_daymap.jpg" : T.Rp < 6.5 ? "2k_neptune.jpg" : "4k_jupiter.jpg", { lightT: Ts, hot: clamp((Ts * Math.sqrt(1 / (2 * d.aR)) - 700) / 1100), cloud: T.Rp < 2 ? 1 : 0 });
     if (T.view === "obs") camera.radius = d.aR * 1.2 + 40; else camera.radius = Math.max(8, d.aR * 2.5);
   }
   const tt = tTime(t), ph = (TAU * tt) / d.P, c = Math.cos(ph), s = Math.sin(ph);
@@ -572,6 +568,7 @@ function bindTransit() {
 const L = { u0: 0.46, q: 0.003, s: 1.3, al: 300, planet: true, view: "side", tE: 20, rho: 0.01, dirty: true, d: null, A: 1 };
 const RE = 2.0, ZD = 13, TSP = 1.5, RHOD = 0.07, NS = 130;
 const FS2 = []; for (let i = 0; i < 127; i++) { const r = Math.sqrt((i + 0.5) / 127), a = i * 2.39996323; FS2.push([r * Math.cos(a), r * Math.sin(a)]); }
+const NSM = 320, SUNR = []; for (let i = 0; i < NSM; i++) { const r = Math.sqrt((i + 0.5) / NSM), a = i * 2.39996323; SUNR.push([r * Math.cos(a), r * Math.sin(a)]); }
 const SUNF = []; for (let i = 0; i < NS; i++) { const r = Math.sqrt((i + 0.5) / NS), a = i * 2.39996323; SUNF.push([r * Math.cos(a), r * Math.sin(a)]); }
 function srcPos(tau) { const a = L.al * DEG, c = Math.cos(a), s = Math.sin(a); return [-L.u0 * s + tau * c, L.u0 * c + tau * s]; }
 function magAt(z) { return L.planet ? binMagFS(z[0], z[1], L.rho) : pacz(Math.hypot(z[0], z[1])); }
@@ -614,14 +611,14 @@ function lView(v) {
 function buildLens() {
   setOv("배경별의 밝기 변화 <small>점선: 행성이 없을 때</small>", null, 320);
   persp(); lights(0.75, 0.35, 0); lCalc();
-  starfield(260, 70);
-  LS.earth = ball(1.0, texMat("4k_earth_daymap.jpg", { e: 0.25 }), INFO.obs, 32); LS.earth.position.z = -ZD;
-  LS.lens = ball(0.46, own("lensS", "#ffb070", 0.95), INFO.lens);
+  sky(260);
+  LS.earth = earthBall(new V(0, 0, -ZD));
+  LS.lens = LOOK.flat ? ball(0.46, own("lensS", "#ffb070", 0.95), INFO.lens) : makeStar(0.23, INFO.lens, "lens", 3500);
   LS.pl = ball(0.2, M("#7cc4ff", { e: 0.7 }), INFO.lplanet, 16);
-  LS.src = ball(4 * RE * RHOD, own("srcS", "#cfe4ff", 1), INFO.src); LS.src.position.z = ZD;
+  LS.src = LOOK.flat ? ball(4 * RE * RHOD, own("srcS", "#cfe4ff", 1), INFO.src) : makeStar(2 * RE * RHOD, INFO.src, "src", 6800); LS.src.position.z = ZD;
   LS.ring = line(circlePts(RE, 96, (x, y) => new V(x, y, 0)), "#7fe7ff", true); LS.ring.metadata = { info: INFO.ring };
   LS.ghost = line(circlePts(RE * RHOD, 24, (x, y) => new V(x, y, 0)), "#9db4d0");
-  LS.imgs = new Dyn(sphereM(6), NS * 5, "#ffe9a8", INFO.img, UNLIT); glowMesh(LS.imgs.m);
+  LS.imgs = new Dyn(sphereM(6), NSM * 5, LOOK.flat ? "#ffe9a8" : "#fff4dc", INFO.img, UNLIT); glowMesh(LS.imgs.m);
   const l6 = []; for (let i = 0; i < 5; i++) l6.push([V.Zero(), V.Zero(), V.Zero()]);
   LS.rayPts = l6; LS.rays = B.MeshBuilder.CreateLineSystem("rays", { lines: l6, updatable: true }, scene); LS.rays.color = C3.FromHexString("#ffd24a"); LS.rays.isPickable = false;
   LS.straightPts = [[V.Zero(), V.Zero()]]; LS.straight = B.MeshBuilder.CreateLineSystem("st", { lines: LS.straightPts, updatable: true }, scene); LS.straight.color = C3.FromHexString("#5b6f8a"); LS.straight.isPickable = false;
@@ -645,13 +642,13 @@ function updLens(t) {
   const tau = lerp(-TSP, TSP, t / TABS.lens.dur), z = srcPos(tau);
   LS.src.position.set(2 * RE * z[0], 2 * RE * z[1], ZD); LS.ghost.position.set(RE * z[0], RE * z[1], 0);
   let n = 0; BL.warm = false;
-  const put = (x, y) => { _p.set(RE * x, RE * y, 0); LS.imgs.set(n++, _p, null, 0.075, 0.075, 0.03); };
+  const ds = LOOK.flat ? 0.075 : 0.05, put = (x, y) => { _p.set(RE * x, RE * y, 0); LS.imgs.set(n++, _p, null, ds, ds, 0.03); };
   const imgsOf = (zx, zy, f) => {
     if (L.planet) { binMag(zx, zy); for (let i = 0; i < BL.n; i++) f(BL.img[2 * i], BL.img[2 * i + 1]); }
     else { const u = Math.hypot(zx, zy) || 1e-9, r = Math.sqrt(u * u + 4); for (const th of [(u + r) / 2, (u - r) / 2]) f((th * zx) / u, (th * zy) / u); }
   };
-  for (const o of SUNF) imgsOf(z[0] + o[0] * RHOD, z[1] + o[1] * RHOD, put);
-  for (let i = n; i < NS * 5; i++) LS.imgs.hide(i);
+  for (const o of LOOK.flat ? SUNF : SUNR) imgsOf(z[0] + o[0] * RHOD, z[1] + o[1] * RHOD, put);
+  for (let i = n; i < NSM * 5; i++) LS.imgs.hide(i);
   LS.imgs.flush();
   // 빛의 경로: 배경별 → 렌즈 평면의 상 → 관측자
   let k = 0, best = null; const S = LS.src.position, O = new V(0, 0, -ZD);
@@ -663,7 +660,8 @@ function updLens(t) {
   LS.rays.setEnabled(L.view !== "obs"); LS.straight.setEnabled(L.view !== "obs");
   LS.tagImg = best ? best.p.add(new V(0, best.p.y >= 0 ? 0.8 : -0.8, 0)) : null;
   L.A = interp(L.d.x, L.d.y, tau * L.tE);
-  flash(LS.src.material, 0); const sc = 1; LS.src.scaling.setAll(sc);
+  if (!LOOK.flat && glow) glow.intensity = clamp(0.45 + 0.2 * L.A, 0.6, 1.9);   // 상의 빛 번짐은 증폭에 비례
+  LS.earth.rotation.y += 0.0008;
   $("time").textContent = fx(tau * L.tE, 1) + " 일";
 }
 function uiLens() {
@@ -732,9 +730,9 @@ function rCalc() { R.d = rvK(R.Ms, R.Mp, R.a, R.inc); const mu = (R.Mp * MJ_MS) 
 function rBasis() { const i = R.inc * DEG; return [new V(1, 0, 0), new V(0, Math.cos(i), Math.sin(i))]; }
 function buildRV() {
   setOv("별의 시선 속도 곡선", null);
-  persp(); lights(0.1, 0, 1.5); rCalc(); starfield(220, 70);
-  RS.star = makeStar(1.0, INFO.star); RS.planet = ball(0.7, texMat("4k_jupiter.jpg"), INFO.planet, 32);
-  RS.earth = ball(1.0, texMat("4k_earth_daymap.jpg", { e: 0.3 }), INFO.obs, 32); RS.earth.position.z = -13;
+  persp(); lights(0.1, 0, 1.5); rCalc(); sky(220);
+  RS.star = makeStar(1.0, INFO.star, "r", 5772); RS.planet = planetBall(0.7, "4k_jupiter.jpg", INFO.planet, { key: "r" });
+  RS.earth = earthBall(new V(0, 0, -13));
   RS.bary = ball(0.16, M("#ffffff", { e: 1 }), INFO.bary, 10);
   line([new V(0, 0, -12.2), new V(0, 0, -2)], "#7fe7ff", true);
   RS.vel = arrowNode("#ffffff"); RS.vr = arrowNode("#ff5a4a"); RS.vrB = arrowNode("#4aa8ff");
@@ -749,14 +747,15 @@ function updRV(t) {
     R.dirty = false; if (RS.orb) RS.orb.dispose(); if (RS.sorb) RS.sorb.dispose();
     RS.orb = line(circlePts(RPL, 128, (x, y) => e1.scale(x).add(e2.scale(y))), "#6fb8e8"); RS.sorb = line(circlePts(d.rs, 64, (x, y) => e1.scale(x).add(e2.scale(y))), "#ffd24a");
     RS.planet.scaling.setAll(clamp(0.45 + 0.25 * Math.log10(R.Mp / 0.003), 0.4, 1.5));
-    RS.planet.material = R.Mp < 0.02 ? texMat("4k_earth_daymap.jpg") : R.Mp < 0.2 ? texMat("2k_neptune.jpg") : texMat("4k_jupiter.jpg");
+    const Ts = clamp(5772 * R.Ms ** 0.5, 2800, 9500), aR = R.a / (R.Ms ** 0.8 * RSUN_AU); starTint(RS.star, Ts);
+    setPlanet(RS.planet, R.Mp < 0.02 ? "4k_earth_daymap.jpg" : R.Mp < 0.2 ? "2k_neptune.jpg" : "4k_jupiter.jpg", { lightT: Ts, hot: clamp((Ts * Math.sqrt(1 / (2 * aR)) - 700) / 1100), cloud: R.Mp < 0.02 ? 1 : 0, light: RS.star.position });
   }
   const ph = (TAU * t) / 6, c = Math.cos(ph), s = Math.sin(ph);
   RS.planet.position.copyFrom(e1.scale(RPL * c).add(e2.scale(RPL * s))); RS.star.position.copyFrom(e1.scale(-d.rs * c).add(e2.scale(-d.rs * s)));
   const vdir = e1.scale(s).add(e2.scale(-c)), vr = vdir.z;   // +z 는 관측자에게서 멀어지는 쪽
   RS.vrNow = vr; const ap = RS.star.position.add(new V(0, 1.25, 0)); setArrow(RS.vel, ap, vdir, 2.4);
   setArrow(RS.vr, ap, new V(0, 0, 1), vr > 0 ? 2.4 * vr : 0); setArrow(RS.vrB, ap, new V(0, 0, -1), vr < 0 ? -2.4 * vr : 0);
-  R.v = -d.K90 * c * Math.sin(R.inc * DEG) ; R.vn = vr;
+  R.v = -d.K90 * c * Math.sin(R.inc * DEG) ; R.vn = vr; RS.planet.rotation.y -= 0.01; RS.earth.rotation.y += 0.0008;
   $("time").textContent = fmtT((t / 6) * d.P * 365.25);
 }
 const fK = (k) => { const a = Math.abs(k); return (a >= 100 ? fx(k, 0) : a >= 10 ? fx(k, 1) : fx(k, 2)) + " m/s"; };
@@ -773,7 +772,18 @@ function wl2rgb(w) {
   const f = w < 420 ? 0.35 + (0.65 * (w - 380)) / 40 : w > 690 ? 0.35 + (0.65 * (720 - w)) / 30 : 1;
   return `rgb(${Math.round(255 * r * f)},${Math.round(255 * g * f)},${Math.round(255 * b * f)})`;
 }
-let specBg = null;
+let specBg = null, specNoise = null; const WEAK = [];
+{ let sd = 7; const rn = () => ((sd = (sd * 16807) % 2147483647) / 2147483647); for (let i = 0; i < 50; i++) WEAK.push([388 + 314 * rn(), 0.08 + 0.3 * rn() * rn(), 0.7 + 0.9 * rn()]); }
+function photoSpec(g, X, y, h, sh, noisy) {   // 연속 스펙트럼 위의 어두운 흡수선(가우스 모양) + 잡음
+  const W = 760; g.drawImage(specBg, 0, y, W, h);
+  const ln = (w, depth, wd) => { const x = X(w + sh); for (let k = 3; k >= 1; k--) { g.fillStyle = `rgba(3,5,9,${(depth * (k === 1 ? 0.9 : k === 2 ? 0.45 : 0.2)).toFixed(3)})`; g.fillRect(x - (wd * k) / 2, y, wd * k, h); } };
+  for (const [w, d, wd] of WEAK) ln(w, d, wd); for (const [w] of LINES) ln(w, 1, w > 600 || w < 400 ? 3.4 : 2.6);
+  const gr = g.createLinearGradient(0, y, 0, y + h); gr.addColorStop(0, "rgba(0,0,0,.55)"); gr.addColorStop(0.18, "rgba(0,0,0,0)"); gr.addColorStop(0.82, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.55)"); g.fillStyle = gr; g.fillRect(0, y, W, h);
+  if (noisy) {
+    if (!specNoise) { specNoise = document.createElement("canvas"); specNoise.width = 380; specNoise.height = 24; const c = specNoise.getContext("2d"), im = c.createImageData(380, 24); let sd = 3; for (let i = 0; i < im.data.length; i += 4) { sd = (sd * 16807) % 2147483647; const v = sd / 2147483647; im.data[i] = im.data[i + 1] = im.data[i + 2] = v > 0.5 ? 255 : 0; im.data[i + 3] = 46 * Math.abs(v - 0.5) * 2; } c.putImageData(im, 0, 0); }
+    g.drawImage(specNoise, 10, y, W - 20, h);
+  }
+}
 function graphRV(t) {
   const d = R.d, P = d.P * 365.25, Ks = d.K90 * 1.3, K = d.K;
   let g = gctx("g1");
@@ -791,8 +801,8 @@ function graphRV(t) {
     if (!specBg) { specBg = document.createElement("canvas"); specBg.width = W; specBg.height = 4; const h = specBg.getContext("2d"); for (let x = 10; x < W - 10; x++) { h.fillStyle = wl2rgb(385 + ((x - 10) / (W - 20)) * 320); h.fillRect(x, 0, 1, 4); } }
     const sh = d.K90 > 0 ? 9 * (R.v / d.K90) : 0;
     g.font = "19px 'Noto Sans KR', sans-serif"; g.textAlign = "left"; g.fillStyle = "#a9b9cc"; g.fillText("실험실에서 잰 흡수선(기준)", 10, 24); g.fillText("관측한 별빛의 흡수선", 10, 136);
-    g.drawImage(specBg, 0, 34, W, 48); g.drawImage(specBg, 0, 146, W, 48);
-    g.fillStyle = "#05080d"; for (const [w] of LINES) { g.fillRect(X(w) - 1.5, 34, 3, 48); g.fillRect(X(w + sh) - 1.5, 146, 3, 48); }
+    if (LOOK.flat) { g.drawImage(specBg, 0, 34, W, 48); g.drawImage(specBg, 0, 146, W, 48); g.fillStyle = "#05080d"; for (const [w] of LINES) { g.fillRect(X(w) - 1.5, 34, 3, 48); g.fillRect(X(w + sh) - 1.5, 146, 3, 48); } }
+    else { photoSpec(g, X, 34, 48, 0, false); photoSpec(g, X, 146, 48, sh, true); }
     g.strokeStyle = "rgba(255,255,255,.45)"; g.setLineDash([4, 5]); g.lineWidth = 1; for (const [w] of LINES) { g.beginPath(); g.moveTo(X(w), 82); g.lineTo(X(w), 92); g.stroke(); } g.setLineDash([]);
     g.textAlign = "center"; g.fillStyle = "#7c8ea4"; g.font = "16px 'Noto Sans KR', sans-serif"; for (const [w, n] of LINES) if (n !== "Ca H" && n !== "Fe") g.fillText(n, X(w), 110);
     g.font = "17px 'Noto Sans KR', sans-serif"; g.fillStyle = "#7c8ea4"; g.textAlign = "left"; g.fillText("◀ 짧은 파장(파랑)", 10, 218); g.textAlign = "right"; g.fillText("긴 파장(빨강) ▶", W - 10, 218);
@@ -808,9 +818,9 @@ function bindRV() {
 const Cm = { th: 6, dirty: true }, CS = {}, CA = 5, CK = 0.1;
 function buildCmp() {
   setOv(null, null);
-  persp(); lights(0.1, 0, 1.5); starfield(220, 70);
-  CS.star = makeStar(1.0, INFO.star); CS.planet = ball(2 * CK * 2.2, texMat("4k_jupiter.jpg"), INFO.planet, 24);
-  CS.earth = ball(1.0, texMat("4k_earth_daymap.jpg", { e: 0.3 }), INFO.obs, 32); CS.earth.position.z = -15;
+  persp(); lights(0.1, 0, 1.5); sky(220);
+  CS.star = makeStar(1.0, INFO.star, "c", 5772); CS.planet = planetBall(2 * CK * 2.2, "4k_jupiter.jpg", INFO.planet, { key: "c", hot: 0.6 });
+  CS.earth = earthBall(new V(0, 0, -15));
   CS.tube = B.MeshBuilder.CreateCylinder("tube", { height: 13.2, diameter: 2, tessellation: 40 }, scene); CS.tube.rotation.x = Math.PI / 2; CS.tube.position.z = -7.6;
   CS.tubeM = own("tubeM", "#7fe7ff", 0.5); CS.tubeM.alpha = 0.13; CS.tubeM.backFaceCulling = false; CS.tube.material = CS.tubeM; CS.tube.metadata = { info: INFO.tube };
   CS.orb = null; Cm.dirty = true;
@@ -824,7 +834,7 @@ function updCmp(t) {
   const ph = (TAU * t) / 8 + Math.PI / 2, c = Math.cos(ph), s = Math.sin(ph);
   CS.planet.position.set(CA * c, CA * s * e2.y, CA * s * e2.z);
   const p = CS.planet.position; Cm.inT = p.z < 0 && Math.hypot(p.x, p.y) < 1 + CK;
-  CS.tubeM.alpha = Cm.inT ? 0.3 : 0.12;
+  CS.tubeM.alpha = Cm.inT ? 0.3 : 0.12; CS.planet.rotation.y -= 0.01; CS.earth.rotation.y += 0.0008;
   $("time").textContent = "";
 }
 function uiCmp() {
@@ -941,6 +951,115 @@ const TABS = {
       <section class="card"><h3>방법마다 찾기 쉬운 행성 (도식)</h3><canvas id="gms" class="gr" width="760" height="390"></canvas>
       <p style="font-size:12.5px">가로축은 궤도 반지름, 세로축은 행성 질량(둘 다 로그 눈금)이다. 색칠한 영역은 각 방법으로 찾기 쉬운 범위의 <b>경향</b>을 나타낸 도식이며 실제 발견 자료의 경계가 아니다. 흰 점은 태양계 행성이다. 지금까지 발견된 외계 행성은 대부분 식 현상으로 찾았다.</p></section>
       ${selCard}` },
+};
+
+// ═════════════════════════ 겉모습: 사실적으로 ↔ 단순하게 ═════════════════════════
+const LOOK = { flat: new URLSearchParams(location.search).get("look") === "flat" };
+const GL_NOISE = `float hash(vec3 p){p=fract(p*0.3183099+.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);
+ return mix(mix(mix(hash(i),hash(i+vec3(1,0,0)),f.x),mix(hash(i+vec3(0,1,0)),hash(i+vec3(1,1,0)),f.x),f.y),
+  mix(mix(hash(i+vec3(0,0,1)),hash(i+vec3(1,0,1)),f.x),mix(hash(i+vec3(0,1,1)),hash(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p*=2.03;a*=.5;}return s;}`;
+B.Effect.ShadersStore.exoVertexShader = `precision highp float;attribute vec3 position;attribute vec3 normal;attribute vec2 uv;uniform mat4 world;uniform mat4 worldViewProjection;
+varying vec3 vN;varying vec3 vP;varying vec3 vO;varying vec2 vUV;
+void main(){vec4 w=world*vec4(position,1.);vP=w.xyz;vN=normalize(mat3(world)*normal);vO=normalize(position);vUV=uv;gl_Position=worldViewProjection*vec4(position,1.);}`;
+// 별 표면: 끓는 쌀알 무늬, 흑점, 계산에 쓰는 것과 같은 2차 주연 감광 계수(ld)
+B.Effect.ShadersStore.exoStarFragmentShader = `precision highp float;varying vec3 vN;varying vec3 vP;varying vec3 vO;
+uniform vec3 camPos;uniform vec3 camFwd;uniform float ortho;uniform float time;uniform vec3 tint;uniform vec2 ld;
+${GL_NOISE}
+void main(){vec3 V=ortho>.5?-camFwd:normalize(camPos-vP);float mu=clamp(dot(normalize(vN),V),0.,1.);
+ float limb=1.-ld.x*(1.-mu)-ld.y*(1.-mu)*(1.-mu);
+ vec3 p=vO;float g=fbm(p*70.+vec3(0.,time*.5,time*.3));float cell=smoothstep(.34,.6,g);float sg=fbm(p*5.+time*.02);
+ float b=.86+.16*cell+.12*(sg-.5);
+ vec3 c1=normalize(vec3(.5,.22,-.84)),c2=normalize(vec3(-.32,-.2,-.93)),c3=normalize(vec3(-.7,.35,.6)),c4=normalize(vec3(.2,-.45,.87));
+ float d=min(min(distance(p,c1)/.07,distance(p,c2)/.045),min(distance(p,c3)/.08,distance(p,c4)/.06));
+ d+=(vn(p*34.)-.5)*.4;
+ float sp=mix(.2,1.,smoothstep(.55,.95,d))*mix(.68,1.,smoothstep(1.,1.7,d));
+ float fac=smoothstep(.58,.8,fbm(p*9.+3.))*(1.-mu)*.3;
+ vec3 tc=pow(tint,vec3(2.2));tc/=max(tc.r,max(tc.g,tc.b));
+ vec3 col=tc*limb*(b+fac)*sp*mix(vec3(1.,.62,.36),vec3(1.),pow(mu,.7));
+ col*=1.22;
+ gl_FragColor=vec4(col,1.);}`;
+// 코로나와 홍염(카메라를 보는 판)
+B.Effect.ShadersStore.exoCoronaFragmentShader = `precision highp float;varying vec2 vUV;uniform float time;uniform vec3 tint;
+${GL_NOISE}
+void main(){vec2 q=(vUV-.5)*6.4;float r=length(q);float a=atan(q.y,q.x);vec3 dir=vec3(cos(a),sin(a),0.);
+ float n=fbm(dir*2.5+vec3(0.,0.,time*.03));float n2=fbm(dir*7.+vec3(time*.05));
+ float al=step(.985,r)*exp(-(r-1.)*(2.8-1.5*n))*(.3+.55*n2)*.8*smoothstep(3.2,2.1,r);
+ vec3 col=mix(tint,vec3(1.),.4);
+ float pr=smoothstep(.6,.78,fbm(vec3(dir.xy*5.,time*.04)))*smoothstep(1.2,1.02,r)*step(1.,r);
+ col=mix(col,vec3(1.,.32,.3),pr*.85);al=max(al,pr*.75);
+ gl_FragColor=vec4(col,al);}`;
+// 행성: 사진 텍스처 + 낮과 밤 + 대기 테두리 + 달궈진 낮 쪽
+B.Effect.ShadersStore.exoPlanetFragmentShader = `precision highp float;varying vec3 vN;varying vec3 vP;varying vec2 vUV;
+uniform vec3 camPos;uniform vec3 camFwd;uniform float ortho;uniform float time;
+uniform sampler2D tex;uniform sampler2D cloud;uniform float cloudAmt;uniform vec3 lightPos;uniform vec3 lightCol;uniform vec3 atmo;uniform float hot;uniform float amb;
+void main(){vec3 N=normalize(vN);vec3 V=ortho>.5?-camFwd:normalize(camPos-vP);vec3 L=normalize(lightPos-vP);
+ float d=dot(N,L);float day=smoothstep(-.12,.3,d);float nv=clamp(dot(N,V),0.,1.);
+ vec3 base=texture2D(tex,vUV).rgb;float c=texture2D(cloud,vUV+vec2(time*.0015,0.)).r*cloudAmt;base=mix(base,vec3(1.),c);
+ vec3 col=base*lightCol*(amb+1.25*max(d,0.));
+ col+=atmo*pow(1.-nv,2.6)*(.03+.97*day);
+ col+=vec3(1.,.32,.06)*hot*(.5*day*(.55+.45*base.r)+.05);
+ gl_FragColor=vec4(col,1.);}`;
+const SHM = [], _fw = new V();
+function shMat(name, frag, uni, samplers, blend) {
+  const m = new B.ShaderMaterial(name, scene, { vertex: "exo", fragment: frag }, { attributes: ["position", "normal", "uv"], uniforms: ["world", "worldViewProjection", "camPos", "camFwd", "ortho", "time", ...uni], samplers: samplers || [], needAlphaBlending: !!blend });
+  SHM.push(m); return m;
+}
+scene.onBeforeRenderObservable.add(() => {
+  const t = performance.now() / 1000; camera.target.subtractToRef(camera.position, _fw); _fw.normalize(); const o = camera.mode === B.Camera.ORTHOGRAPHIC_CAMERA ? 1 : 0;
+  for (const m of SHM) { m.setFloat("time", t); m.setVector3("camPos", camera.position); m.setVector3("camFwd", _fw); m.setFloat("ortho", o); }
+});
+function bbCol(T) {   // 흑체의 색(근사)
+  const t = clamp(T, 1000, 40000) / 100; let r, g, b;
+  r = t <= 66 ? 255 : 329.698727446 * (t - 60) ** -0.1332047592; g = t <= 66 ? 99.4708025861 * Math.log(t) - 161.1195681661 : 288.1221695283 * (t - 60) ** -0.0755148492;
+  b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * Math.log(t - 10) - 305.0447927307;
+  return new C3(clamp(r / 255), clamp(g / 255), clamp(b / 255));
+}
+const starTemp = (Rs) => clamp(5772 * Rs ** 0.6, 2800, 9500);   // 주계열성 근사: 반지름이 클수록 뜨겁다
+const texC = {}; function texOf(file) { return texC[file] || (texC[file] = new B.Texture("textures/" + file, scene)); }
+const starM = {};
+function makeStar(r, info, key = "star", T = 5772) {
+  if (LOOK.flat) {
+    const s = B.MeshBuilder.CreateSphere("star", { diameter: 2 * r, segments: 48 }, scene); s.material = texMat("2k_sun.jpg", { emis: 1, limb: 1 }); s.metadata = { info };
+    const c = B.MeshBuilder.CreatePlane("cor", { size: r * 6.4 }, scene); c.material = coronaMat(); c.billboardMode = B.Mesh.BILLBOARDMODE_ALL; c.isPickable = false; c.parent = s; return s;
+  }
+  const k = starM[key] || (starM[key] = { s: shMat("st" + key, "exoStar", ["tint", "ld"]), c: shMat("co" + key, "exoCorona", ["tint"], [], true) });
+  k.c.backFaceCulling = false; k.c.alphaMode = B.Engine.ALPHA_ADD; k.s.setVector2("ld", new B.Vector2(LD[0], LD[1]));
+  const s = B.MeshBuilder.CreateSphere("star", { diameter: 2 * r, segments: 64 }, scene); s.material = k.s; s.metadata = { info }; s._k = k;
+  const c = B.MeshBuilder.CreatePlane("cor", { size: r * 6.4 }, scene); c.material = k.c; c.billboardMode = B.Mesh.BILLBOARDMODE_ALL; c.isPickable = false; c.parent = s;
+  starTint(s, T); return s;
+}
+function starTint(s, T) { if (!s._k) return; const c = bbCol(T); s._k.s.setColor3("tint", c); s._k.c.setColor3("tint", c); s._T = T; }
+const ATMO = { "4k_earth_daymap.jpg": [0.3, 0.55, 1.0], "2k_neptune.jpg": [0.3, 0.5, 1.0], "4k_jupiter.jpg": [0.85, 0.7, 0.5] };
+const plM = {};
+// o: { key, light(V 또는 함수), lightT(별의 온도), hot, amb, cloud }
+function planetBall(d, file, info, o) {
+  const m = B.MeshBuilder.CreateSphere("pl", { diameter: d, segments: 40 }, scene); if (info) m.metadata = { info }; else m.isPickable = false;
+  m._o = Object.assign({ hot: 0, amb: 0.02, cloud: 0, lightT: 5772, light: V.Zero() }, o); setPlanet(m, file); return m;
+}
+function setPlanet(m, file, upd) {
+  if (upd) Object.assign(m._o, upd); const o = m._o; m._file = file;
+  if (LOOK.flat) { m.material = texMat(file, o.cloud ? { e: 0.28 } : {}); return; }
+  const k = o.key + file, mat = plM[k] || (plM[k] = shMat("pl" + k, "exoPlanet", ["lightPos", "lightCol", "atmo", "hot", "amb", "cloudAmt"], ["tex", "cloud"]));
+  mat.setTexture("tex", texOf(file)); mat.setTexture("cloud", texOf("2k_earth_clouds.jpg")); mat.setFloat("cloudAmt", o.cloud ? 0.85 : 0);
+  const a = ATMO[file] || [0.5, 0.6, 0.8]; mat.setColor3("atmo", new C3(a[0], a[1], a[2]).scale(o.cloud ? 0.9 : 0.7));
+  mat.setColor3("lightCol", C3.Lerp(bbCol(o.lightT), C3.White(), 0.5)); mat.setFloat("hot", o.hot); mat.setFloat("amb", o.amb); mat.setVector3("lightPos", o.light);
+  m.material = mat;
+}
+function earthBall(pos) { const e = planetBall(1.0, "4k_earth_daymap.jpg", INFO.obs, { key: "obsE", cloud: 1, amb: 0.05, light: pos.add(new V(60, 40, -60)) }); e.position.copyFrom(pos); e.rotation.y = 2.2; return e; }
+function sky(n) {   // 배경: 실제 은하수 사진(밝기를 낮춤). 가장 먼저 만들어 다른 것이 위에 그려지게 한다
+  if (LOOK.flat) return n ? starfield(n, 70) : null;
+  const s = B.MeshBuilder.CreateSphere("sky", { diameter: 900, segments: 24, sideOrientation: B.Mesh.BACKSIDE }, scene);
+  let m = texCache.sky; if (!m) { m = texCache.sky = new B.StandardMaterial("skyM", scene); const t = texOf("4k_stars_milky_way.jpg"); t.level = 1.0; m.emissiveTexture = t; m.diffuseColor = C3.Black(); m.specularColor = C3.Black(); m.disableLighting = true; m.disableDepthWrite = true; }
+  s.material = m; s.infiniteDistance = true; s.isPickable = false; s.rotation.x = 1.0; s.rotation.z = 0.5; return s;
+}
+const lookBtn = document.createElement("button"); lookBtn.id = "lookBtn"; lookBtn.type = "button"; document.querySelector(".top").appendChild(lookBtn);
+function lookLabel() { lookBtn.textContent = LOOK.flat ? "사실적으로 보기" : "단순하게 보기"; }
+lookLabel();
+lookBtn.onclick = () => {
+  LOOK.flat = !LOOK.flat; try { const u = new URL(location.href); LOOK.flat ? u.searchParams.set("look", "flat") : u.searchParams.delete("look"); history.replaceState(null, "", u); } catch (e) { /* 무시 */ }
+  lookLabel(); rebuild(); refresh();
 };
 
 // ═════════════════════════ 공용 화면(탭·시간 막대·설명판) ═════════════════════════
